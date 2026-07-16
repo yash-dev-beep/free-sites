@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StructOCR Pro - Document Intelligence</title>
+    <meta name="description"
+        content="Production-grade OCR and document intelligence web application with layout analysis, table detection, structured exports, and searchable PDF support." />
+    <link rel="stylesheet" href="style.css" />
+
+    <!-- Allowed CDNs -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs" type="module"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+</head>
+
+<body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <header class="navbar" role="banner">
+        <div class="brand">
+            <div class="brand-mark" aria-hidden="true">◎</div>
+            <div>
+                <h1 class="brand-title">StructOCR Pro</h1>
+                <p class="brand-subtitle">OCR + Document Intelligence</p>
+            </div>
+        </div>
+
+        <nav class="nav-actions" aria-label="Primary">
+            <button id="themeToggle" class="btn btn-ghost" type="button" aria-label="Toggle dark mode">
+                <span id="themeLabel">Light Mode</span>
+            </button>
+            <button id="clearSessionBtn" class="btn btn-ghost" type="button">Clear Session</button>
+            <button id="processAllBtn" class="btn btn-primary" type="button">Process Queue</button>
+        </nav>
+    </header>
+
+    <main id="main-content">
+        <section class="hero">
+            <div class="hero-copy">
+                <p class="eyebrow">Production-grade browser OCR</p>
+                <h2>Extract text, structure, tables, forms, and layout from images and PDFs</h2>
+                <p class="hero-text">
+                    Preserve reading order, detect columns, identify headers and footers, estimate tables,
+                    highlight confidence, and export to TXT, CSV, XLSX, DOCX, JSON, and searchable PDF.
+                </p>
+                <div class="hero-stats" aria-label="Application capabilities">
+                    <div class="stat-pill">Batch Processing</div>
+                    <div class="stat-pill">Multi-page PDF</div>
+                    <div class="stat-pill">Confidence Heatmap</div>
+                    <div class="stat-pill">Structured JSON</div>
+                </div>
+            </div>
+            <div class="hero-panel">
+                <div class="metric-card">
+                    <span class="metric-label">Documents in queue</span>
+                    <strong id="queueCount">0</strong>
+                </div>
+                <div class="metric-card">
+                    <span class="metric-label">Processed this session</span>
+                    <strong id="processedCount">0</strong>
+                </div>
+                <div class="metric-card">
+                    <span class="metric-label">Average confidence</span>
+                    <strong id="avgConfidence">0%</strong>
+                </div>
+            </div>
+        </section>
+
+        <section class="upload-center card" aria-labelledby="uploadTitle">
+            <div class="section-head">
+                <div>
+                    <p class="section-kicker">Upload Center</p>
+                    <h3 id="uploadTitle">Add files for OCR</h3>
+                </div>
+                <div class="supported-formats" aria-label="Supported formats">
+                    JPG · JPEG · PNG · WEBP · BMP · TIFF · PDF
+                </div>
+            </div>
+
+            <div id="dropZone" class="drop-zone" tabindex="0" role="button"
+                aria-label="Drag and drop files here or browse">
+                <input id="fileInput" class="sr-only" type="file"
+                    accept=".jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff,.pdf,image/*,application/pdf" multiple />
+                <div class="drop-zone-content">
+                    <div class="drop-icon" aria-hidden="true">⬆</div>
+                    <h4>Drag & drop documents</h4>
+                    <p>Drop one or more files here, or use the button below.</p>
+                    <button id="browseBtn" class="btn btn-primary" type="button">Browse Files</button>
+                </div>
+            </div>
+
+            <div class="upload-options">
+                <label class="field">
+                    <span>OCR Language</span>
+                    <select id="ocrLanguage">
+                        <option value="eng" selected>English</option>
+                    </select>
+                </label>
+
+                <label class="field">
+                    <span>PSM Mode</span>
+                    <select id="psmMode">
+                        <option value="3" selected>Auto page segmentation</option>
+                        <option value="1">Automatic with OSD</option>
+                        <option value="4">Single column</option>
+                        <option value="6">Single uniform block</option>
+                        <option value="11">Sparse text</option>
+                    </select>
+                </label>
+
+                <label class="checkbox">
+                    <input id="detectTables" type="checkbox" checked />
+                    <span>Table Detection</span>
+                </label>
+
+                <label class="checkbox">
+                    <input id="detectStructure" type="checkbox" checked />
+                    <span>Layout Reconstruction</span>
+                </label>
+
+                <label class="checkbox">
+                    <input id="detectRotation" type="checkbox" checked />
+                    <span>Rotated Text Detection</span>
+                </label>
+            </div>
+        </section>
+
+        <section class="workspace-grid">
+            <section class="workspace card" aria-labelledby="workspaceTitle">
+                <div class="section-head">
+                    <div>
+                        <p class="section-kicker">OCR Workspace</p>
+                        <h3 id="workspaceTitle">Preview and visual analysis</h3>
+                    </div>
+                    <div class="workspace-toolbar">
+                        <button id="prevPageBtn" class="btn btn-ghost" type="button">Prev Page</button>
+                        <span id="pageIndicator" class="page-indicator">Page 0 / 0</span>
+                        <button id="nextPageBtn" class="btn btn-ghost" type="button">Next Page</button>
+                    </div>
+                </div>
+
+                <div class="visual-toggles" role="group" aria-label="Visualization toggles">
+                    <label class="checkbox"><input id="toggleBoxes" type="checkbox" checked /><span>Bounding
+                            Boxes</span></label>
+                    <label class="checkbox"><input id="toggleTables" type="checkbox" checked /><span>Table
+                            Highlight</span></label>
+                    <label class="checkbox"><input id="toggleHeatmap" type="checkbox" checked /><span>Confidence
+                            Heatmap</span></label>
+                    <label class="checkbox"><input id="toggleReadingOrder" type="checkbox" checked /><span>Reading
+                            Order</span></label>
+                </div>
+
+                <div class="workspace-stage">
+                    <div id="previewContainer" class="preview-container" aria-live="polite">
+                        <div class="empty-state">
+                            <h4>No document selected</h4>
+                            <p>Upload files to preview original pages and OCR overlays.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <aside class="results-panel card" aria-labelledby="resultsTitle">
+                <div class="section-head">
+                    <div>
+                        <p class="section-kicker">Results Panel</p>
+                        <h3 id="resultsTitle">Structured OCR output</h3>
+                    </div>
+                </div>
+
+                <div class="doc-selector-wrap">
+                    <label class="field">
+                        <span>Active Document</span>
+                        <select id="documentSelect" aria-label="Select document"></select>
+                    </label>
+                </div>
+
+                <div class="stats-grid" aria-label="Document statistics">
+                    <div class="mini-stat"><span>Words</span><strong id="wordCount">0</strong></div>
+                    <div class="mini-stat"><span>Characters</span><strong id="charCount">0</strong></div>
+                    <div class="mini-stat"><span>Pages</span><strong id="pageCount">0</strong></div>
+                    <div class="mini-stat"><span>Confidence</span><strong id="confidenceScore">0%</strong></div>
+                </div>
+
+                <div class="tabs" role="tablist" aria-label="Results tabs">
+                    <button class="tab active" data-tab="structured" role="tab" aria-selected="true">Structured</button>
+                    <button class="tab" data-tab="text" role="tab" aria-selected="false">Text</button>
+                    <button class="tab" data-tab="json" role="tab" aria-selected="false">JSON</button>
+                </div>
+
+                <div class="tab-panels">
+                    <section class="tab-panel active" data-panel="structured">
+                        <div id="structuredOutput" class="output structured-output"></div>
+                    </section>
+                    <section class="tab-panel" data-panel="text">
+                        <textarea id="plainTextOutput" class="output text-output" readonly
+                            aria-label="Extracted plain text"></textarea>
+                    </section>
+                    <section class="tab-panel" data-panel="json">
+                        <pre id="jsonOutput" class="output json-output" aria-label="Structured JSON output"></pre>
+                    </section>
+                </div>
+            </aside>
+        </section>
+
+        <section class="export-center card" aria-labelledby="exportTitle">
+            <div class="section-head">
+                <div>
+                    <p class="section-kicker">Export Center</p>
+                    <h3 id="exportTitle">Download OCR results</h3>
+                </div>
+            </div>
+
+            <div class="export-actions">
+                <button class="btn btn-secondary export-btn" data-export="txt" type="button">Export TXT</button>
+                <button class="btn btn-secondary export-btn" data-export="csv" type="button">Export CSV</button>
+                <button class="btn btn-secondary export-btn" data-export="xlsx" type="button">Export XLSX</button>
+                <button class="btn btn-secondary export-btn" data-export="docx" type="button">Export DOCX</button>
+                <button class="btn btn-secondary export-btn" data-export="json" type="button">Export JSON</button>
+                <button class="btn btn-secondary export-btn" data-export="pdf" type="button">Export Searchable
+                    PDF</button>
+            </div>
+        </section>
+
+        <section class="history-section card" aria-labelledby="historyTitle">
+            <div class="section-head">
+                <div>
+                    <p class="section-kicker">Processing History</p>
+                    <h3 id="historyTitle">Queue, progress, retries, and session results</h3>
+                </div>
+            </div>
+
+            <div class="history-layout">
+                <div>
+                    <h4 class="subhead">Processing Queue</h4>
+                    <div id="queueList" class="queue-list" aria-live="polite"></div>
+                </div>
+                <div>
+                    <h4 class="subhead">Session History</h4>
+                    <div id="historyList" class="history-list" aria-live="polite"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <p>StructOCR Pro runs fully in the browser with client-side OCR and document analysis.</p>
+    </footer>
+
+    <script type="module" src="script.js"></script>
+</body>
+
+</html>
